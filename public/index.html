@@ -1,0 +1,808 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mail">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <title>Mail</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f5;
+      --bg-tertiary: #e5e5e5;
+      --text-primary: #0a0a0a;
+      --text-secondary: #525252;
+      --text-muted: #737373;
+      --border-color: #d4d4d4;
+      --accent: #0066cc;
+      --danger: #dc2626;
+      --urgency-low: #22c55e;
+      --urgency-medium: #eab308;
+      --urgency-high: #f97316;
+      --urgency-critical: #dc2626;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #0a0a0a;
+        --bg-secondary: #171717;
+        --bg-tertiary: #262626;
+        --text-primary: #fafafa;
+        --text-secondary: #a3a3a3;
+        --text-muted: #737373;
+        --border-color: #404040;
+        --accent: #3b82f6;
+        --danger: #ef4444;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+      line-height: 1.5;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    header {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 16px;
+    }
+
+    @media (min-width: 640px) {
+      header {
+        display: flex;
+      }
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .user-name {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 16px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    button:hover, .btn:hover {
+      background: var(--bg-secondary);
+      border-color: var(--text-muted);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger);
+      color: white;
+      border-color: var(--danger);
+    }
+
+    /* Search */
+    .search-box {
+      margin-bottom: 24px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 12px 16px;
+      font-size: 16px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .refresh-btn {
+      padding: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .refresh-btn:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .refresh-btn.htmx-request svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* Letters Grid */
+    .letters-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1px;
+      background: var(--border-color);
+      border: 1px solid var(--border-color);
+    }
+
+    @media (min-width: 640px) {
+      .letters-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .letters-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (min-width: 1280px) {
+      .letters-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    /* Letter Card */
+    .letter-card {
+      background: var(--bg-primary);
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .letter-card:hover {
+      background: var(--bg-secondary);
+    }
+
+    .letter-thumbnail {
+      position: relative;
+      aspect-ratio: 4/3;
+      background: var(--bg-tertiary);
+      overflow: hidden;
+    }
+
+    .letter-thumbnail img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .letter-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .action-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 8px;
+      background: var(--danger);
+      color: white;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .letter-info {
+      padding: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .letter-subject {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .letter-sender {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .letter-meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    .letter-category {
+      font-size: 11px;
+      padding: 2px 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .letter-date {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Urgency indicators */
+    .letter-card.urgency-critical {
+      border-left: 3px solid var(--urgency-critical);
+    }
+
+    .letter-card.urgency-high {
+      border-left: 3px solid var(--urgency-high);
+    }
+
+    .letter-card.urgency-medium {
+      border-left: 3px solid var(--urgency-medium);
+    }
+
+    .letter-card.urgency-low {
+      border-left: 3px solid var(--urgency-low);
+    }
+
+    /* Detail View */
+    .letter-detail {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      background: var(--bg-primary);
+      z-index: 10;
+    }
+
+    .back-btn, .delete-btn {
+      background: transparent;
+      border: none;
+      padding: 8px;
+    }
+
+    .back-btn:hover {
+      background: var(--bg-secondary);
+    }
+
+    .delete-btn {
+      color: var(--danger);
+    }
+
+    .delete-btn:hover {
+      background: var(--danger);
+      color: white;
+    }
+
+    .detail-content {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 1024px) {
+      .detail-content {
+        flex-direction: row;
+        height: calc(100vh - 65px);
+        height: calc(100dvh - 65px);
+      }
+    }
+
+    .detail-info {
+      padding: 24px;
+      flex: 0 0 auto;
+    }
+
+    @media (min-width: 1024px) {
+      .detail-info {
+        flex: 0 0 400px;
+        overflow-y: auto;
+        border-right: 1px solid var(--border-color);
+      }
+    }
+
+    .detail-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .detail-subject {
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .urgency-indicator {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .urgency-indicator.urgency-critical {
+      background: var(--urgency-critical);
+      color: white;
+    }
+
+    .urgency-indicator.urgency-high {
+      background: var(--urgency-high);
+      color: white;
+    }
+
+    .urgency-indicator.urgency-medium {
+      background: var(--urgency-medium);
+      color: black;
+    }
+
+    .urgency-indicator.urgency-low {
+      background: var(--urgency-low);
+      color: white;
+    }
+
+    .detail-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    .detail-sender {
+      font-weight: 500;
+    }
+
+    .detail-category {
+      padding: 2px 8px;
+      background: var(--bg-tertiary);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .action-required-banner {
+      padding: 12px 16px;
+      background: var(--danger);
+      color: white;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .due-date-banner {
+      padding: 12px 16px;
+      background: var(--urgency-high);
+      color: white;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .detail-summary {
+      margin-top: 24px;
+    }
+
+    .detail-summary h2 {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .detail-summary p {
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .detail-pdf {
+      flex: 1;
+      min-height: 60vh;
+      background: var(--bg-tertiary);
+    }
+
+    @media (min-width: 1024px) {
+      .detail-pdf {
+        min-height: auto;
+      }
+    }
+
+    .detail-pdf iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* States */
+    .empty-state, .error-state, .loading-indicator {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .error-state {
+      color: var(--danger);
+    }
+
+    .error-state a {
+      color: var(--accent);
+      text-decoration: none;
+      display: inline-block;
+      margin-top: 16px;
+    }
+
+    .error-state a:hover {
+      text-decoration: underline;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border-color);
+      border-top-color: var(--text-primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Auth */
+    .auth-container {
+      max-width: 400px;
+      margin: 100px auto;
+      padding: 40px 24px;
+      text-align: center;
+    }
+
+    .auth-container h1 {
+      margin-bottom: 12px;
+    }
+
+    .auth-container p {
+      color: var(--text-muted);
+      margin-bottom: 32px;
+    }
+
+    .auth-container button {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 12px;
+      font-size: 16px;
+      justify-content: center;
+    }
+
+    .auth-error {
+      color: var(--danger);
+      margin-top: 16px;
+    }
+
+    /* API Key */
+    .api-key-box {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      padding: 16px;
+      margin-bottom: 24px;
+      font-family: monospace;
+      font-size: 13px;
+      word-break: break-all;
+    }
+
+    .api-key-box strong {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--text-muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* Utility */
+    .hidden {
+      display: none !important;
+    }
+
+    /* HTMX loading indicator */
+    .htmx-request .spinner {
+      display: block;
+    }
+
+    #main-content.htmx-request {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  
+  <div id="auth-section" class="auth-container hidden">
+    <h1>Mail</h1>
+    <p>Sign in with your passkey to view your mail.</p>
+    <button id="btn-signin">Sign In</button>
+    <button id="btn-signup">Create Account</button>
+    <div id="auth-error" class="auth-error hidden"></div>
+  </div>
+
+  
+  <div id="app-section" class="container hidden">
+    <header>
+      <h1>Mail</h1>
+      <div class="header-actions">
+        <span id="user-name" class="user-name"></span>
+        <button id="btn-logout">Logout</button>
+      </div>
+    </header>
+
+    <div id="api-key-section" class="api-key-box hidden">
+      <strong>Your API Key (save this!):</strong>
+      <span id="api-key-value"></span>
+    </div>
+
+    <div class="search-box">
+      <input type="search" 
+             id="search-input" 
+             class="search-input" 
+             placeholder="Search mail..."
+             name="q"
+             hx-get="/partials/letters"
+             hx-trigger="input changed delay:300ms, search"
+             hx-target="#main-content"
+             hx-push-url="false">
+      <button class="refresh-btn" hx-get="/partials/letters" hx-target="#main-content" title="Refresh">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="main-content">
+      <div class="loading-indicator">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const show = (el) => el.classList.remove("hidden");
+    const hide = (el) => el.classList.add("hidden");
+
+    // API helper
+    async function api(method, path, body = null) {
+      const opts = {
+        method,
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    // WebAuthn helpers
+    function bufferToBase64url(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let str = "";
+      for (const byte of bytes) str += String.fromCharCode(byte);
+      return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+    }
+
+    function base64urlToBuffer(base64url) {
+      const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
+      const padLen = (4 - (base64.length % 4)) % 4;
+      const padded = base64 + "=".repeat(padLen);
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    // Check session
+    async function checkSession() {
+      try {
+        const data = await api("GET", "/auth/session");
+        if (data?.user) {
+          showApp(data.user);
+        } else {
+          showAuth();
+        }
+      } catch (e) {
+        showAuth();
+      }
+    }
+
+    function showAuth() {
+      show($("#auth-section"));
+      hide($("#app-section"));
+    }
+
+    function showApp(user) {
+      hide($("#auth-section"));
+      show($("#app-section"));
+      $("#user-name").textContent = user.name || "User";
+      loadApiKey();
+      // Load initial content via htmx
+      htmx.ajax("GET", "/partials/letters", "#main-content");
+    }
+
+    // Sign up
+    $("#btn-signup").addEventListener("click", async () => {
+      hide($("#auth-error"));
+      try {
+        const { options, challengeId, userId } = await api("POST", "/auth/register/options");
+        options.challenge = base64urlToBuffer(options.challenge);
+        options.user.id = base64urlToBuffer(options.user.id);
+        if (options.excludeCredentials) {
+          options.excludeCredentials = options.excludeCredentials.map(c => ({
+            ...c, id: base64urlToBuffer(c.id)
+          }));
+        }
+        const credential = await navigator.credentials.create({ publicKey: options });
+        const response = {
+          id: credential.id,
+          rawId: bufferToBase64url(credential.rawId),
+          type: credential.type,
+          response: {
+            clientDataJSON: bufferToBase64url(credential.response.clientDataJSON),
+            attestationObject: bufferToBase64url(credential.response.attestationObject),
+            transports: credential.response.getTransports?.() || [],
+          },
+          clientExtensionResults: credential.getClientExtensionResults(),
+        };
+        await api("POST", "/auth/register/verify", { challengeId, userId, response });
+        await checkSession();
+      } catch (e) {
+        $("#auth-error").textContent = e.message;
+        show($("#auth-error"));
+      }
+    });
+
+    // Sign in
+    $("#btn-signin").addEventListener("click", async () => {
+      hide($("#auth-error"));
+      try {
+        const { options, challengeId } = await api("POST", "/auth/login/options");
+        options.challenge = base64urlToBuffer(options.challenge);
+        if (options.allowCredentials) {
+          options.allowCredentials = options.allowCredentials.map(c => ({
+            ...c, id: base64urlToBuffer(c.id)
+          }));
+        }
+        const credential = await navigator.credentials.get({ publicKey: options });
+        const response = {
+          id: credential.id,
+          rawId: bufferToBase64url(credential.rawId),
+          type: credential.type,
+          response: {
+            clientDataJSON: bufferToBase64url(credential.response.clientDataJSON),
+            authenticatorData: bufferToBase64url(credential.response.authenticatorData),
+            signature: bufferToBase64url(credential.response.signature),
+            userHandle: credential.response.userHandle ? bufferToBase64url(credential.response.userHandle) : null,
+          },
+          clientExtensionResults: credential.getClientExtensionResults(),
+        };
+        await api("POST", "/auth/login/verify", { challengeId, response });
+        await checkSession();
+      } catch (e) {
+        $("#auth-error").textContent = e.message;
+        show($("#auth-error"));
+      }
+    });
+
+    // Logout
+    $("#btn-logout").addEventListener("click", async () => {
+      await api("POST", "/auth/logout");
+      showAuth();
+    });
+
+    // Load API key
+    async function loadApiKey() {
+      try {
+        const keys = await api("GET", "/auth/api-keys");
+        if (!keys?.length) {
+          const newKey = await api("POST", "/auth/api-keys", { name: "Default" });
+          if (newKey?.key) {
+            $("#api-key-value").textContent = newKey.key;
+            show($("#api-key-section"));
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load API key:", e);
+      }
+    }
+
+    // Handle browser back/forward
+    window.addEventListener("popstate", () => {
+      const path = window.location.pathname;
+      if (path.startsWith("/letter/")) {
+        const id = path.split("/")[2];
+        htmx.ajax("GET", `/partials/letter/${id}`, "#main-content");
+      } else {
+        htmx.ajax("GET", "/partials/letters", "#main-content");
+      }
+    });
+
+    // Register service worker
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(console.error);
+    }
+
+    // Init
+    checkSession();
+  </script>
+</body>
+</html>

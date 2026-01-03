@@ -1,0 +1,72 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scanned-mail-service",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-30",
+  "assets": {
+    "directory": "./public",
+  },
+  "vars": {
+    "ENABLE_SIGNUP": true,
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true,
+  },
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+  },
+  "containers": [
+    {
+      "class_name": "PdfProcessor",
+      "image": "./container/Dockerfile",
+      "max_instances": 5,
+      "instance_type": "standard",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PDF_PROCESSOR",
+        "class_name": "PdfProcessor",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PdfProcessor"],
+    },
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "LETTER_PROCESSING_QUEUE",
+        "queue": "letter-processing-queue",
+      },
+    ],
+    "consumers": [
+      {
+        "queue": "letter-processing-queue",
+        "max_batch_size": 1,
+        "max_concurrency": 5,
+      },
+    ],
+  },
+  "r2_buckets": [
+    {
+      "binding": "SCANNED_MAIL_BUCKET",
+      "bucket_name": "scanned-mail",
+      "remote": true,
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DATABASE",
+      "database_name": "scanned-mail",
+      "database_id": "2c9cc23c-1945-4675-ba05-bcd58bcb5722",
+      "migrations_dir": "./drizzle",
+    },
+  ],
+}

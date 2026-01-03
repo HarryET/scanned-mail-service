@@ -1,0 +1,29 @@
+{
+	"name": "scanned-mail-service",
+	"license": "UNLICENSED",
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy --minify",
+		"cf-typegen": "wrangler types --env-interface CloudflareBindings"
+	},
+	"dependencies": {
+		"@cloudflare/containers": "^0.0.31",
+		"@simplewebauthn/server": "^13.2.2",
+		"ai": "^6.0.5",
+		"dotenv": "^17.2.3",
+		"drizzle-orm": "^0.45.1",
+		"hono": "^4.11.3",
+		"unpdf": "^1.4.0",
+		"workers-ai-provider": "^3.0.2",
+		"zod": "^4.2.1"
+	},
+	"devDependencies": {
+		"@libsql/client": "^0.15.15",
+		"@types/node": "^25.0.3",
+		"drizzle-kit": "^0.31.8",
+		"tsx": "^4.21.0",
+		"typescript": "^5.9.3",
+		"wrangler": "^4.54.0"
+	}
+}
